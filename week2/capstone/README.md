@@ -5,7 +5,7 @@ Acceptance = a working Swagger UI at `/docs` with all endpoints, plus 5+ passing
 
 ## Run
 ```bash
-copy .env.example .env       
+copy .env.example .env        # cp on Mac/Linux ; never commit the real .env
 uvicorn app.main:app --reload
 pytest -q
 ```

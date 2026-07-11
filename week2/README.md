@@ -21,10 +21,10 @@ that is the week's acceptance check.
 
 ```bash
 python -m venv venv
-venv\Scripts\activate    
+venv\Scripts\activate            # Windows  (source venv/bin/activate on Mac/Linux)
 pip install -r requirements.txt
 
-cd day1-basics        
+cd day1-basics                   # or any day
 uvicorn main:app --reload
 ```
 
@@ -33,7 +33,7 @@ Then open http://127.0.0.1:8000/docs and test every endpoint from the browser.
 For the capstone:
 ```bash
 cd capstone
-copy .env.example .env           
+copy .env.example .env           # cp on Mac/Linux
 uvicorn app.main:app --reload
 pytest -q
 ```

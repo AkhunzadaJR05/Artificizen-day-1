@@ -1,21 +1,34 @@
-"""
-DAY 4 — Auth routes: register + token.
-DAY 5 — This router gets registered in main.py with prefix="/auth", tags=["auth"].
-"""
+"""Capstone - register + login."""
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
 
-# TODO(Day 4/5): router = APIRouter()
+from app import models, schemas, security
+from app.database import get_db
 
-# TODO(Day 4): POST /register
-#   - accept username + password (Pydantic schema)
-#   - 409 if username already exists
-#   - hash_password() before saving — NEVER store plaintext
-#   - return the created user via a Read schema (no password field!)
+router = APIRouter()
 
-# TODO(Day 4): POST /token
-#   - form_data: OAuth2PasswordRequestForm = Depends()
-#     (this is why python-multipart is in requirements.txt)
-#   - look up user, verify_password() — 401 with
-#     headers={"WWW-Authenticate": "Bearer"} on failure
-#   - return {"access_token": create_access_token({"sub": user.username}),
-#             "token_type": "bearer"}
-#   - After this works, the "Authorize" button in /docs will log you in.
+
+@router.post("/register", response_model=schemas.UserRead, status_code=201)
+def register(body: schemas.UserRegister, db: Session = Depends(get_db)):
+    if db.query(models.User).filter(
+            models.User.username == body.username).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Username already taken")
+    user = models.User(username=body.username,
+                       hashed_password=security.hash_password(body.password))
+    db.add(user); db.commit(); db.refresh(user)
+    return user
+
+
+@router.post("/token", response_model=schemas.Token)
+def login(form: OAuth2PasswordRequestForm = Depends(),
+          db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(
+        models.User.username == form.username).first()
+    if user is None or not security.verify_password(
+            form.password, user.hashed_password):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED,
+                            "Incorrect username or password",
+                            headers={"WWW-Authenticate": "Bearer"})
+    token = security.create_access_token({"sub": user.username})
+    return {"access_token": token, "token_type": "bearer"}

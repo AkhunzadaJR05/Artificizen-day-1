@@ -5,7 +5,7 @@
 
 Run: `uvicorn main:app --reload` → http://127.0.0.1:8000/docs
 
-> Trap: the videos may show Pydantic v1 syntax (`regex=`, `@validator`).
+> ⚠️ Trap: the videos may show Pydantic v1 syntax (`regex=`, `@validator`).
 > You are on Pydantic v2 — use `pattern=` and `@field_validator`. The TODOs use v2.
 
 ## Practice questions

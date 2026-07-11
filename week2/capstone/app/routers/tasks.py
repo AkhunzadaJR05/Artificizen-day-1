@@ -1,30 +1,73 @@
-"""
-DAY 6 — Capstone: Task CRUD with server-side ownership enforcement.
-Registered in main.py with prefix="/tasks", tags=["tasks"].
+"""Capstone - Task CRUD. Every query is filtered by the current user's id:
+ownership is enforced server-side; the client is never trusted with owner_id."""
+from typing import Optional
 
-THE core capstone rule: a user can only see and modify THEIR OWN tasks.
-Every route below therefore depends on get_current_user, and every DB query
-filters by owner_id — the client is never trusted to send owner_id.
-"""
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
-# TODO(Day 6): router = APIRouter()
+from app import models, schemas, security
+from app.database import get_db
 
-# TODO(Day 6): POST /
-#   current_user = Depends(get_current_user)
-#   Task(**task_in.model_dump(), owner_id=current_user.id)
+router = APIRouter()
 
-# TODO(Day 6): GET / — list MY tasks, optional ?status= filter + skip/limit:
-#   q = db.query(Task).filter(Task.owner_id == current_user.id)
-#   if status: q = q.filter(Task.status == status)
 
-# TODO(Day 6): GET /{task_id} — fetch AND check ownership in one query:
-#   .filter(Task.id == task_id, Task.owner_id == current_user.id)
-#   -> 404 if not found (404, not 403: don't reveal that the task exists)
+def notify_task_created(username: str, title: str):
+    print(f"[notification] {username}: task '{title}' created")
 
-# TODO(Day 6): PUT /{task_id} — partial update via TaskUpdate schema:
-#   for k, v in task_in.model_dump(exclude_unset=True).items(): setattr(task, k, v)
 
-# TODO(Day 6): DELETE /{task_id} — 204, ownership-checked
+def _get_owned_task(task_id: int, user: models.User, db: Session) -> models.Task:
+    task = db.query(models.Task).filter(
+        models.Task.id == task_id,
+        models.Task.owner_id == user.id).first()
+    if task is None:
+        # 404, not 403: don't reveal that someone else's task exists
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    return task
 
-# TODO(Day 5): background task on POST — "send welcome/notification email"
-#   (just print) via BackgroundTasks.add_task(), without blocking the response.
+
+@router.post("/", response_model=schemas.TaskRead, status_code=201)
+def create_task(body: schemas.TaskCreate, background: BackgroundTasks,
+                current: models.User = Depends(security.get_current_user),
+                db: Session = Depends(get_db)):
+    task = models.Task(**body.model_dump(), owner_id=current.id)
+    db.add(task); db.commit(); db.refresh(task)
+    background.add_task(notify_task_created, current.username, task.title)
+    return task
+
+
+@router.get("/", response_model=list[schemas.TaskRead])
+def list_tasks(status_filter: Optional[schemas.TaskStatus] = None,
+               skip: int = 0, limit: int = 10,
+               current: models.User = Depends(security.get_current_user),
+               db: Session = Depends(get_db)):
+    q = db.query(models.Task).filter(models.Task.owner_id == current.id)
+    if status_filter is not None:
+        q = q.filter(models.Task.status == status_filter.value)
+    return q.offset(skip).limit(limit).all()
+
+
+@router.get("/{task_id}", response_model=schemas.TaskRead)
+def get_task(task_id: int,
+             current: models.User = Depends(security.get_current_user),
+             db: Session = Depends(get_db)):
+    return _get_owned_task(task_id, current, db)
+
+
+@router.put("/{task_id}", response_model=schemas.TaskRead)
+def update_task(task_id: int, body: schemas.TaskUpdate,
+                current: models.User = Depends(security.get_current_user),
+                db: Session = Depends(get_db)):
+    task = _get_owned_task(task_id, current, db)
+    for key, value in body.model_dump(exclude_unset=True).items():
+        setattr(task, key, value)
+    db.commit(); db.refresh(task)
+    return task
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id: int,
+                current: models.User = Depends(security.get_current_user),
+                db: Session = Depends(get_db)):
+    task = _get_owned_task(task_id, current, db)
+    db.delete(task); db.commit()
+    return None

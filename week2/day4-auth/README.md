@@ -1,14 +1,14 @@
 # Day 4 — Authentication & Security (JWT)
 
 **No CampusX video — use the official docs page:**
-https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/  (read fully once, then adapt)
+👉 https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/  (read fully once, then adapt)
 
 **Do the paper trace first** (see `AUTH_TRACE.md`) — 10 steps in your own words.
 Auth bugs come from a fuzzy mental model, so build the model before the code.
 
 **Order:** `security.py` (test hashing in isolation!) → `models.py`/`schemas.py` → `main.py`.
 
-> Traps: never store plaintext passwords; the token travels in the
+> ⚠️ Traps: never store plaintext passwords; the token travels in the
 > `Authorization: Bearer <token>` header; a wrong/expired token must return 401.
 
 ## Practice questions

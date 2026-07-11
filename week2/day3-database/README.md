@@ -1,13 +1,13 @@
 # Day 3 — Database Integration (SQLAlchemy)
 
 **Hardest day. No CampusX video covers this — use the official docs page:**
-https://fastapi.tiangolo.com/tutorial/sql-databases/ (keep it open, adapt it)
+👉 https://fastapi.tiangolo.com/tutorial/sql-databases/ (keep it open, adapt it)
 
 **Order of work:** `database.py` → `models.py` → `schemas.py` → `main.py`.
 Run: `uvicorn main:app --reload` (an `app.db` file appears = tables created).
 
->Traps today:
-> -Forgetting `db.refresh(obj)` after commit → the returned object's `id` is `None`.
+> ⚠️ Traps today:
+> - Forgetting `db.refresh(obj)` after commit → the returned object's `id` is `None`.
 > - Returning a SQLAlchemy model directly → use a Pydantic Read schema with `from_attributes=True`.
 > - SQLite needs `connect_args={"check_same_thread": False}`.
 
